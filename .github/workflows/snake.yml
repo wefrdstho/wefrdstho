@@ -26,7 +26,28 @@ jobs:
             assets/github-contribution-grid-snake-dark.svg?palette=github-dark
 
       - name: Commit generated files
+        id: commit_generated_files
+        continue-on-error: true
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: "chore: update snake contribution graph"
           file_pattern: assets/*.svg
+
+      - name: Retry generated files push
+        if: steps.commit_generated_files.outcome == 'failure'
+        run: |
+          if git diff --quiet origin/main...HEAD; then
+            echo "No generated commit was created; cannot retry push."
+            exit 1
+          fi
+
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep "$((attempt * 5))"
+            fi
+          done
+
+          exit 1
